@@ -5,7 +5,7 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { LucideArrowLeft, LucideBell, LucideCalendarDays, LucideInfo, LucideDynamicIcon } from '@lucide/angular';
 import { DialogModule } from 'primeng/dialog';
-import { catchError, debounceTime, forkJoin, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, startWith, switchMap, timer } from 'rxjs';
 import { PaymentChartComponent } from '../payment-chart.component';
 import { dateAfter, Goal, otherCurrency, RatePilotService } from '../ratepilot.service';
 import { amountLabel, benefitFrom, formatVariableAmount, inr, todayAmount, todayLabel, trackerInsight, variableAmount } from '../tracker-format';
@@ -97,14 +97,24 @@ import { TransferDirectionComponent } from '../transfer-direction.component';
       <div class="detail-disclosures">
         <details class="panel disclosure" (toggle)="simulationOpen.set($any($event.target).open)">
           <summary>Try a different exchange rate</summary>
-          <p>See how a rise or fall in the reference rate would affect this payment.</p>
-          <label class="field">Rate movement (₹ per £1) <strong>{{ movement() > 0 ? '+' : '' }}{{ movement() }}%</strong>
-            <input type="range" min="-5" max="5" step="0.1" [ngModel]="movement()" (ngModelChange)="movement.set($event)">
+          <label class="field">
+            <span>Simulated exchange rate</span>
+            <span class="scenario-rate">
+              @if (simulatedRate(); as rate) {
+                <strong>₹{{ rate | number:'1.2-5' }} per £1</strong>
+                <small>{{ movement() > 0 ? '+' : '' }}{{ movement() }}% vs reference rate</small>
+              } @else {
+                <small>Reference rate unavailable</small>
+              }
+            </span>
+            <input type="range" min="-5" max="5" step="0.1" [disabled]="simulatedRate() === null"
+              [attr.aria-valuetext]="simulatedRate() === null ? 'Reference rate unavailable' : (simulatedRate() | number:'1.2-5') + ' rupees per pound'"
+              [ngModel]="movement()" (ngModelChange)="movement.set($event)">
           </label>
           @if (simulation()?.data; as estimate) {
             <p>{{ tracker.transfer_intent === 'fixed_recipient' ? 'Estimated cost' : 'Recipient would get' }} <strong>{{ formatVariableAmount(tracker, variableAmount(tracker, estimate)) }}</strong></p>
             @if (tracker.budget) { <p>{{ estimate.budget_status }}</p> }
-          } @else { <p role="status">{{ simulation()?.error ?? 'Calculating…' }}</p> }
+          } @else if (simulatedRate() !== null) { <p role="status">{{ simulation()?.error ?? 'Calculating…' }}</p> }
         </details>
         <details class="panel disclosure" (toggle)="methodOpen.set($any($event.target).open)">
           <summary>How we calculate this</summary>
@@ -153,6 +163,10 @@ export class TrackerDetailComponent {
   readonly info = LucideInfo;
   readonly days = signal(30);
   readonly movement = signal(0);
+  readonly simulatedRate = computed(() => {
+    const rate = this.service.rate()?.rate;
+    return rate === undefined ? null : rate * (1 + this.movement() / 100);
+  });
   readonly simulationOpen = signal(false);
   readonly methodOpen = signal(false);
   readonly ranges = [{ label: '7D', days: 7 }, { label: '30D', days: 30 }, { label: '90D', days: 90 }, { label: '1Y', days: 365 }];
@@ -206,10 +220,17 @@ export class TrackerDetailComponent {
       }), catchError(() => of(null)), startWith(null),
     );
   })));
-  private readonly scenarioRequest = computed(() => ({ ...this.request(), open: this.simulationOpen(), movement: this.movement() }));
-  readonly simulation = toSignal(toObservable(this.scenarioRequest).pipe(debounceTime(120), switchMap(({ goal, open, movement }) => goal && open
-    ? this.service.plan(goal, movement).pipe(map(data => ({ data, error: '' })), catchError(() => of({ data: null, error: 'Scenario unavailable.' })))
-    : of(null))));
+  private readonly scenarioRequest = computed(() => ({ goal: this.goal(), open: this.simulationOpen(), rate: this.simulatedRate() }));
+  readonly simulation = toSignal(toObservable(this.scenarioRequest).pipe(switchMap(({ goal, open, rate }) =>
+    goal && open && rate !== null
+      ? timer(120).pipe(
+          switchMap(() => this.service.calculate(goal, rate)),
+          map(data => ({ data, error: '' })),
+          catchError(() => of({ data: null, error: 'Scenario unavailable.' })),
+          startWith(null),
+        )
+      : of(null),
+  )));
   readonly modelPerformance = toSignal(toObservable(this.methodOpen).pipe(switchMap(open => open
     ? this.service.modelPerformance().pipe(map(result => result.message), catchError(() => of('Model performance is unavailable.')))
     : of(''))));

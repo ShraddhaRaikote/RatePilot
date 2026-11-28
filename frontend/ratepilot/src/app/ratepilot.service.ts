@@ -274,11 +274,11 @@ export class RatePilotService {
     return this.http.get<{ message: string }>('/api/model-performance');
   }
 
-  plan(goal: Goal, movement = 0) {
-    return this.calculate(goal, undefined, movement);
+  plan(goal: Goal) {
+    return this.calculate(goal);
   }
 
-  calculate(goal: Goal, referenceRate?: number, movement = 0) {
+  calculate(goal: Goal, referenceRate?: number) {
     const amountCurrency = goal.transfer_intent === 'fixed_sender' ? goal.funding_currency : otherCurrency(goal.funding_currency);
     const convertRate = (rate: number) => amountCurrency === 'GBP' ? rate : 1 / rate;
     const current = referenceRate ?? this.rate()?.rate;
@@ -290,7 +290,7 @@ export class RatePilotService {
       target_rate: goal.target_rate ? convertRate(goal.target_rate) : null,
       baseline_rate: goal.baseline_rate ? convertRate(goal.baseline_rate) : null,
       deadline: goal.deadline ?? dateAfter(0),
-      current_rate: convertRate(rate * (1 + movement / 100)),
+      current_rate: convertRate(rate),
     })));
   }
 

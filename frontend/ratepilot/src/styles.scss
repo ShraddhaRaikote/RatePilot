@@ -203,6 +203,8 @@ dd { display: flex; align-items: center; gap: 5px; margin: 1px 0 0; font-size: .
 .detail-disclosures { display: grid; gap: 12px; margin-top: 16px; }
 .detail-disclosures .panel { padding: 16px 24px; }
 .detail-disclosures .field { margin-top: 12px; max-width: 440px; }
+.scenario-rate { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.scenario-rate strong { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
 
 .comparison-layout { display: grid; grid-template-columns: minmax(320px, .85fr) minmax(0, 1.2fr); gap: 20px; align-items: start; }
 .comparison-form h2 { margin-bottom: 14px; }
