@@ -1,0 +1,1 @@
+"""RatePilot backend application package."""
