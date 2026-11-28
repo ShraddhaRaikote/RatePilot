@@ -17,6 +17,8 @@
 .landing-email { max-width: 340px; }
 .email-button { display: inline-flex; align-items: center; gap: 12px; background: #f8f7f9; color: #17161a; border: 0; border-radius: 999px; min-height: 48px; padding: 10px 19px; font-weight: 800; }
 .email-button:hover:not(:disabled) { background: #ded9ee; }
+.provider-button { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; margin-bottom: 16px; padding: 10px 19px; border: 1px solid #44434d; border-radius: 999px; background: #1c1c21; color: #f8f7f9; font-weight: 800; }
+.provider-button:hover:not(:disabled) { background: #262429; }
 .landing-copy .landing-feedback { margin: 12px 0 0; color: #d6d0f7; font-size: .875rem; }
 .landing-demo { display: block; margin: 9px 0 0; padding-left: 3px; font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
 .landing-copy .landing-error { margin: 12px 0 0; color: #ffce94; font-size: .875rem; }

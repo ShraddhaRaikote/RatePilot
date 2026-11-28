@@ -53,6 +53,10 @@ Copy `.env.example` to `.env` before running locally. In production, deploy the 
 
 Account trackers are stored in Supabase and protected by the existing user-specific Row Level Security policy. Demo trackers, notification inbox and display preferences stay local. Supabase's default mail delivery is limited to project team email addresses. Set up [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) in Supabase before opening sign-in to the public.
 
+### Optional Google sign-in
+
+Create a Web application OAuth client in Google Auth Platform and add your site's origin under **Authorized JavaScript origins**. Add the callback displayed by the Supabase Google provider under **Authorized redirect URIs** in Google. Enter the Client ID and Client Secret in Supabase **Authentication → Sign In / Providers → Google**, enable the provider, and save. The app uses the same Supabase redirect allowlist as email sign-in. [Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+
 ## Security
 Never place Supabase service-role keys or Twelve Data credentials in Angular code. Row Level Security policies restrict personal records to `auth.uid()`.
 
