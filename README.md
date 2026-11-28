@@ -41,21 +41,17 @@ docker build -t ratepilot .
 docker run --rm -p 8080:8080 --env-file .env ratepilot
 ```
 
-Copy `.env.example` to `.env` before running locally. In production, deploy the Dockerfile to a container host with outbound HTTPS access and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in its runtime environment. The server listens on `PORT` (8080 by default), serves Angular deep links and `/api/` on the same origin, and exposes `/api/health` for container checks. Use the host's HTTPS URL in Supabase's redirect allowlist and verify email login and tracker sync against that URL before inviting users.
+Copy `.env.example` to `.env` before running locally. In production, deploy the Dockerfile to a container host with outbound HTTPS access and set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in its runtime environment. The server listens on `PORT` (8080 by default), serves Angular deep links and `/api/` on the same origin, and exposes `/api/health` for container checks. Use the host's HTTPS URL in Supabase's redirect allowlist and verify Google sign-in and tracker sync against that URL before inviting users.
 
-## Email sign-in and account trackers
+## Google sign-in and account trackers
 
 1. Create or open a Supabase project. For a fresh project, apply `supabase/001_initial.sql` and then `supabase/002_account_trackers.sql`. For an existing RatePilot database with the first migration applied, apply only the second migration.
-2. In Supabase **Authentication → Sign In / Providers**, enable Email and allow new users to sign up. Keep the default email link templates, or retain their `{{ .ConfirmationURL }}` links in custom templates.
+2. Create a Web application OAuth client in Google Auth Platform. Add your site's origin under **Authorized JavaScript origins** and the callback displayed by Supabase's Google provider under **Authorized redirect URIs**. Enter the Client ID and Client Secret in Supabase **Authentication → Sign In / Providers → Google**, enable Google, and save. [Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
 3. In Supabase **Authentication → URL Configuration**, set the Site URL to the app's base address and add the exact landing URLs to **Redirect URLs**. Use `http://127.0.0.1:8080/` for the production preview, `http://127.0.0.1:4200/` for local Angular development, and the deployed HTTPS origin for public use.
 4. For the Angular dev server, set `supabaseUrl` and `supabasePublishableKey` in `frontend/ratepilot/public/ratepilot-config.json`. The production container supplies those values from its runtime environment. Use the public publishable or legacy anon key.
-5. Open the landing page and request a sign-in link. Open the email link in the browser that requested it. Create a tracker, then request a new link with the same email in another browser to see the same tracker.
+5. Open the landing page and select **Continue with Google**. Create a tracker, then sign in with the same Google account in another browser to see the same tracker.
 
-Account trackers are stored in Supabase and protected by the existing user-specific Row Level Security policy. Demo trackers, notification inbox and display preferences stay local. Supabase's default mail delivery is limited to project team email addresses. Set up [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) in Supabase before opening sign-in to the public.
-
-### Optional Google sign-in
-
-Create a Web application OAuth client in Google Auth Platform and add your site's origin under **Authorized JavaScript origins**. Add the callback displayed by the Supabase Google provider under **Authorized redirect URIs** in Google. Enter the Client ID and Client Secret in Supabase **Authentication → Sign In / Providers → Google**, enable the provider, and save. The app uses the same Supabase redirect allowlist as email sign-in. [Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+Account trackers are stored in Supabase and protected by the existing user-specific Row Level Security policy. Demo trackers, notification inbox and display preferences stay local.
 
 ## Security
 Never place Supabase service-role keys or Twelve Data credentials in Angular code. Row Level Security policies restrict personal records to `auth.uid()`.

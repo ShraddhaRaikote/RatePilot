@@ -8,18 +8,14 @@
 .landing { max-width: 1240px; margin: 0 auto; }
 .landing-header { min-height: 56px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 .landing-brand { display: inline-flex; gap: 10px; align-items: center; font-size: 1.35rem; font-weight: 800; letter-spacing: -.045em; }
-.landing-signin, .landing-demo { background: transparent; border: 0; color: #e6e3ea; border-radius: 8px; padding: 9px 12px; }
-.landing-signin:hover, .landing-demo:hover { background: #262429; }
+.landing-demo { background: transparent; border: 0; color: #e6e3ea; border-radius: 8px; padding: 9px 12px; }
+.landing-demo:hover { background: #262429; }
 .landing-hero { display: grid; grid-template-columns: 1fr 1.05fr; align-items: stretch; overflow: hidden; min-height: 510px; border: 1px solid #29272e; border-radius: 26px; background: #000; }
 .landing-copy { align-self: center; padding: clamp(24px, 5vw, 72px); padding-right: 12px; position: relative; z-index: 1; }
 .landing-copy h1 { font-size: clamp(2.5rem, 5vw, 4.6rem); font-weight: 750; line-height: 1.04; }
 .landing-copy p { margin: 18px 0 25px; color: #b9b6c2; max-width: 360px; }
-.landing-email { max-width: 340px; }
-.email-button { display: inline-flex; align-items: center; gap: 12px; background: #f8f7f9; color: #17161a; border: 0; border-radius: 999px; min-height: 48px; padding: 10px 19px; font-weight: 800; }
-.email-button:hover:not(:disabled) { background: #ded9ee; }
-.provider-button { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; margin-bottom: 16px; padding: 10px 19px; border: 1px solid #44434d; border-radius: 999px; background: #1c1c21; color: #f8f7f9; font-weight: 800; }
+.provider-button { display: inline-flex; align-items: center; gap: 12px; min-height: 48px; padding: 10px 19px; border: 1px solid #44434d; border-radius: 999px; background: #1c1c21; color: #f8f7f9; font-weight: 800; }
 .provider-button:hover:not(:disabled) { background: #262429; }
-.landing-copy .landing-feedback { margin: 12px 0 0; color: #d6d0f7; font-size: .875rem; }
 .landing-demo { display: block; margin: 9px 0 0; padding-left: 3px; font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
 .landing-copy .landing-error { margin: 12px 0 0; color: #ffce94; font-size: .875rem; }
 .landing-art { background: url('/landing-metal.png') center / contain no-repeat; min-height: 320px; }
