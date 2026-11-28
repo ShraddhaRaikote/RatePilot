@@ -1,3 +1,4 @@
+import json
 import os
 from pathlib import Path
 from fastapi import Response
@@ -7,6 +8,11 @@ from starlette.staticfiles import StaticFiles
 
 from .main import app
 
+DEFAULT_WEB_DIR = Path(__file__).resolve().parents[1] / "web"
+ANGULAR_BUILD_DIR = Path(__file__).resolve().parents[2] / "frontend" / "ratepilot" / "dist" / "ratepilot" / "browser"
+WEB_DIR = Path(os.environ["RATEPILOT_WEB_DIR"]) if "RATEPILOT_WEB_DIR" in os.environ else (
+    DEFAULT_WEB_DIR if DEFAULT_WEB_DIR.is_dir() else ANGULAR_BUILD_DIR
+)
 
 class AngularFiles(StaticFiles):
     async def get_response(self, path, scope):
@@ -23,10 +29,15 @@ class AngularFiles(StaticFiles):
 @app.get("/ratepilot-config.json", include_in_schema=False)
 def browser_configuration(response: Response):
     response.headers["Cache-Control"] = "no-store"
-    return {
-        "supabaseUrl": os.getenv("SUPABASE_URL", ""),
-        "supabasePublishableKey": os.getenv("SUPABASE_PUBLISHABLE_KEY", ""),
-    }
+    url = os.getenv("SUPABASE_URL")
+    key = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+    if url or key:
+        return {"supabaseUrl": url or "", "supabasePublishableKey": key or ""}
+    try:
+        public = json.loads((WEB_DIR / "ratepilot-config.json").read_text(encoding="utf-8"))
+        return {"supabaseUrl": public.get("supabaseUrl", ""), "supabasePublishableKey": public.get("supabasePublishableKey", "")}
+    except (OSError, ValueError):
+        return {"supabaseUrl": "", "supabasePublishableKey": ""}
 
 
-app.mount("/", AngularFiles(directory=os.getenv("RATEPILOT_WEB_DIR", "web"), html=True))
+app.mount("/", AngularFiles(directory=WEB_DIR, html=True, check_dir=False))

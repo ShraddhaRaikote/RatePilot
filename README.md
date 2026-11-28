@@ -28,6 +28,12 @@ Set `FRANKFURTER_ENABLED=false` for a deterministic, explicitly labelled offline
 
 ## Deploy
 
+### Vercel Hobby
+
+For a non-commercial demo, import the RatePilot GitHub repository into your personal Vercel Hobby account. Keep the repository root as the Root Directory and use the FastAPI preset. The project configuration builds Angular and serves it under the same origin as FastAPI. You can override the bundled public Supabase settings with `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in the project's environment variables. Add the resulting HTTPS URL, including the trailing slash, under **Authentication → URL Configuration → Redirect URLs** in Supabase.
+
+### Docker
+
 Build and test the same-origin production image from the repository root.
 
 ```powershell
