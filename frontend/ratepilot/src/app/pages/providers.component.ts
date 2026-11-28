@@ -1,9 +1,9 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { catchError, map, of, startWith, switchMap } from 'rxjs';
+import { catchError, combineLatest, distinctUntilChanged, map, of, startWith, switchMap } from 'rxjs';
 import { Currency, Intent, otherCurrency, RatePilotService } from '../ratepilot.service';
 import { TransferDirectionComponent } from '../transfer-direction.component';
 
@@ -14,7 +14,7 @@ interface Comparison { currency: Currency; intent: Intent; amount: number; budge
   imports: [CurrencyPipe, DecimalPipe, FormsModule, RouterLink, TransferDirectionComponent],
   template: `
     @if (trackerId()) { <a class="back-link" [routerLink]="['/goals', trackerId()]">Back to Payment Outlook</a> }
-    <div class="page-heading"><h1>Compare Transfers</h1><p>See what you’d pay and what would arrive with each provider.</p></div>
+    <div class="page-heading"><h1>Compare Transfers</h1><p>Compare simulated costs based on the published reference rate and illustrative provider fees.</p></div>
     <div class="comparison-layout">
       <section class="panel comparison-form">
         <h2>Your transfer</h2>
@@ -46,6 +46,7 @@ interface Comparison { currency: Currency; intent: Intent; amount: number; budge
           @for (quote of data.quotes; track quote.provider; let first = $first) {
             <article class="panel quote-card">
               <div class="quote-head"><h3>{{ quote.provider }}</h3>
+                @if (quote.provider === preferredProvider()) { <span class="tag">Tracker preference</span> }
                 @if (first) { <span class="tag">{{ submitted().intent === 'fixed_recipient' ? 'Lowest cost' : 'Most received' }}</span> }
               </div>
               <dl class="quote-grid">
@@ -69,6 +70,7 @@ export class ProvidersComponent {
   private readonly service = inject(RatePilotService);
   private readonly route = inject(ActivatedRoute);
   readonly trackerId = signal<string | null>(null);
+  readonly preferredProvider = computed(() => this.service.goals().find(goal => goal.id === this.trackerId())?.provider);
   readonly otherCurrency = otherCurrency;
   readonly currencies: Currency[] = ['INR', 'GBP'];
   draft: Comparison = { currency: 'GBP', intent: 'fixed_sender', amount: 1000, budget: null };
@@ -80,8 +82,11 @@ export class ProvidersComponent {
   )));
 
   constructor() {
-    this.route.queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
-      const goal = this.service.goals().find(item => item.id === params.get('tracker'));
+    combineLatest([this.route.queryParamMap, toObservable(this.service.goals)]).pipe(
+      map(([params, goals]) => goals.find(item => item.id === params.get('tracker'))),
+      distinctUntilChanged(),
+      takeUntilDestroyed(),
+    ).subscribe(goal => {
       this.trackerId.set(goal?.id ?? null);
       this.draft = goal ? { currency: goal.funding_currency, intent: goal.transfer_intent, amount: goal.amount, budget: goal.budget }
         : { currency: 'GBP', intent: 'fixed_sender', amount: 1000, budget: null };

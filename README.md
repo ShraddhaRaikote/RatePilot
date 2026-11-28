@@ -45,7 +45,7 @@ Copy `.env.example` to `.env` before running locally. In production, deploy the 
 
 ## Google sign-in and account trackers
 
-1. Create or open a Supabase project. For a fresh project, apply `supabase/001_initial.sql` and then `supabase/002_account_trackers.sql`. For an existing RatePilot database with the first migration applied, apply only the second migration.
+1. Create or open a Supabase project. Apply any pending migrations in order from the `supabase` directory. `003_tracker_provider.sql` adds account sync for preferred transfer providers.
 2. Create a Web application OAuth client in Google Auth Platform. Add your site's origin under **Authorized JavaScript origins** and the callback displayed by Supabase's Google provider under **Authorized redirect URIs**. Enter the Client ID and Client Secret in Supabase **Authentication → Sign In / Providers → Google**, enable Google, and save. [Google provider setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
 3. In Supabase **Authentication → URL Configuration**, set the Site URL to the app's base address and add the exact landing URLs to **Redirect URLs**. Use `http://127.0.0.1:8080/` for the production preview, `http://127.0.0.1:4200/` for local Angular development, and the deployed HTTPS origin for public use.
 4. For the Angular dev server, set `supabaseUrl` and `supabasePublishableKey` in `frontend/ratepilot/public/ratepilot-config.json`. The production container supplies those values from its runtime environment. Use the public publishable or legacy anon key.

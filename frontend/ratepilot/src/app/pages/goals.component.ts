@@ -8,7 +8,7 @@ import { MenuItem } from 'primeng/api';
 import { DialogModule } from 'primeng/dialog';
 import { MenuModule } from 'primeng/menu';
 import { combineLatest, map, switchMap } from 'rxjs';
-import { Currency, Goal, otherCurrency, RatePilotService } from '../ratepilot.service';
+import { Currency, Goal, otherCurrency, RatePilotService, TRANSFER_PROVIDERS } from '../ratepilot.service';
 import { inr, todayAmount, trackerInsight } from '../tracker-format';
 import { TransferDirectionComponent } from '../transfer-direction.component';
 
@@ -60,6 +60,7 @@ type Draft = Omit<Goal, 'amount'> & { amount: number | null };
             </div>
             <div class="goal-meta">
               <p>{{ goal.transfer_intent === 'fixed_recipient' ? 'to pay' : 'when you send' }} <strong>{{ goal.amount | currency:amountCurrency(goal):'symbol':'1.0-2' }}</strong></p>
+              @if (goal.provider) { <p>Preferred provider <strong>{{ goal.provider }}</strong></p> }
               @if (goal.deadline) {
                 <span class="due-pill" [class.soon]="estimate && estimate.days_until_deadline <= 7"><svg [lucideIcon]="calendar" [size]="16" />Due {{ goal.deadline | date:'d MMM' }} @if (estimate && estimate.days_until_deadline > 0) { · {{ estimate.days_until_deadline }} {{ estimate.days_until_deadline === 1 ? 'day' : 'days' }} }</span>
               } @else {
@@ -102,6 +103,14 @@ type Draft = Omit<Goal, 'amount'> & { amount: number | null };
             </label>
             <label class="field"><span>Pay by <small>Optional</small></span><input name="deadline" type="date" [(ngModel)]="goal.deadline"></label>
           </div>
+          <label class="field"><span>Transfer provider <small>Optional</small></span>
+            <select name="provider" [(ngModel)]="goal.provider">
+              <option [ngValue]="null">No provider · reference rate only</option>
+              @for (provider of providers; track provider) { <option [ngValue]="provider">{{ provider }}</option> }
+            </select>
+            <small>Provider estimates are simulated.</small>
+            @if (!service.providerSync()) { <small>Provider choices currently save in this browser.</small> }
+          </label>
           <details class="disclosure">
             <summary>Optional settings</summary>
             <div class="form-grid">
@@ -144,6 +153,7 @@ export class GoalsComponent {
       new Map(goals.map((goal, index) => [goal.id, results[index]]))))),
   ));
   readonly currencies: Currency[] = ['INR', 'GBP'];
+  readonly providers = TRANSFER_PROVIDERS;
   readonly calendar = LucideCalendarDays;
   readonly dots = LucideEllipsisVertical;
   readonly calendarOff = LucideCalendarOff;
@@ -186,9 +196,9 @@ export class GoalsComponent {
   }
 
   edit(goal?: Goal): void {
-    this.draft = goal ? { ...goal } : {
+    this.draft = goal ? { ...goal, provider: goal.provider ?? null } : {
       id: '', name: '', category: '', funding_currency: 'INR', transfer_intent: 'fixed_recipient',
-      amount: null, budget: null, target_rate: null, baseline_rate: null, deadline: null, notes: '',
+      amount: null, budget: null, target_rate: null, baseline_rate: null, deadline: null, notes: '', provider: null,
     };
   }
 

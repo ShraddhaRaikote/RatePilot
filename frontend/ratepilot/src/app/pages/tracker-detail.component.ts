@@ -35,6 +35,15 @@ import { TransferDirectionComponent } from '../transfer-direction.component';
           <p>{{ amountLabel(tracker) }} <strong>{{ tracker.amount | currency:amountCurrency(tracker) }}</strong></p>
           @if (plan()?.error) { <p role="status">{{ plan()?.error }}</p> }
           <small>{{ service.rate()?.demo_mode ? 'Demo' : 'Reference rate' }} estimate before provider fees</small>
+          @if (tracker.provider) {
+            @if (preferredQuote(); as quote) {
+              <p>{{ tracker.provider }} simulation <strong>{{ formatVariableAmount(tracker, tracker.transfer_intent === 'fixed_recipient' ? quote.total_sender_cost : quote.recipient_amount) }}</strong>
+                {{ tracker.transfer_intent === 'fixed_recipient' ? 'to pay' : 'received' }}
+              </p>
+            } @else {
+              <p>Preferred provider <strong>{{ tracker.provider }}</strong></p>
+            }
+          }
         </section>
         <section class="panel timing-panel">
           <h2>Is it a good time to pay?</h2>
@@ -165,6 +174,9 @@ export class TrackerDetailComponent {
     return days;
   });
   private readonly request = computed(() => ({ goal: this.goal(), version: this.service.refreshVersion() }));
+  readonly preferredQuote = toSignal(toObservable(this.request).pipe(switchMap(({ goal }) =>
+    goal ? this.service.providerQuote(goal).pipe(startWith(null)) : of(null),
+  )));
   readonly plan = toSignal(toObservable(this.request).pipe(switchMap(({ goal }) => goal
     ? this.service.plan(goal).pipe(map(data => ({ data, error: '' })), catchError(() => of({ data: null, error: 'Today’s estimate is unavailable.' })), startWith(null))
     : of(null))));
@@ -210,8 +222,8 @@ export class TrackerDetailComponent {
     const insight = trackerInsight(goal, rate, plan);
     if (!plan) return 'We’re checking what this payment might cost today.';
     if (goal.deadline && plan.days_until_deadline <= 3) return insight;
-    if (!goal.target_rate && !goal.budget) return 'Start by comparing today’s quotes. Waiting could help or hurt, depending on how the rate moves.';
-    return insight + ' Compare current quotes before deciding when to pay.';
+    if (!goal.target_rate && !goal.budget) return 'Start with the simulations, then check actual prices with your provider. Waiting could help or hurt, depending on how the rate moves.';
+    return insight + ' Check actual prices with your provider before deciding when to pay.';
   }
 
   difference(value: number, goal: Goal): string {

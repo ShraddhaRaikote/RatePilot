@@ -5,12 +5,15 @@ import { AccountService } from './account.service';
 
 export type Intent = 'fixed_recipient' | 'fixed_sender';
 export type Currency = 'GBP' | 'INR';
+export const TRANSFER_PROVIDERS = ['Wise', 'Remitly', 'Revolut', 'Flywire'] as const;
+export type TransferProvider = typeof TRANSFER_PROVIDERS[number];
 
 export function otherCurrency(currency: Currency): Currency {
   return currency === 'GBP' ? 'INR' : 'GBP';
 }
 
 export interface Goal {
+  provider?: TransferProvider | null;
   id: string;
   name: string;
   category: string;
@@ -36,6 +39,7 @@ interface Alert {
 }
 
 interface CloudGoal {
+  provider?: TransferProvider | null;
   id: string;
   title: string;
   category: string;
@@ -143,6 +147,7 @@ export class RatePilotService {
   readonly cloudLoading = signal(false);
   readonly cloudError = signal('');
   private loadedAccount: string | null = null;
+  readonly providerSync = signal(true);
   private pending: { userId: string; run: () => Promise<void> }[] = [];
   private saving = false;
   readonly unsynced = signal(0);
@@ -155,6 +160,7 @@ export class RatePilotService {
       const demo = this.account.demo();
       untracked(() => {
         this.loadedAccount = null;
+        this.providerSync.set(true);
         this.canEdit.set(!userId);
         this.unsynced.set(this.pending.filter(operation => operation.userId === userId).length);
         this.cloudError.set('');
@@ -180,16 +186,22 @@ export class RatePilotService {
     this.cloudLoading.set(true);
     this.cloudError.set('');
     try {
-      const { data, error } = await client.from('payment_goals')
-        .select('id,title,category,funding_currency,transfer_intent,amount,budget,baseline_rate,target_rate,deadline,notes,status,rate_alert,alert_matched')
+      const columns = 'id,title,category,funding_currency,transfer_intent,amount,budget,baseline_rate,target_rate,deadline,notes,status,rate_alert,alert_matched';
+      const load = (fields: string) => client.from('payment_goals').select(fields)
         .eq('user_id', userId).in('status', ['active', 'archived']).order('created_at');
+      let { data, error } = await load(columns + ',provider');
+      const providerAvailable = error?.code !== '42703' && error?.code !== 'PGRST204';
+      if (!providerAvailable) ({ data, error } = await load(columns));
       if (error) throw error;
       if (this.account.userId() !== userId) return;
-      this.goals.set((data as CloudGoal[]).map(row => ({
+      this.providerSync.set(providerAvailable);
+      const localProviders = readSaved<Record<string, TransferProvider | null>>(this.localKey('providers'), {});
+      this.goals.set(((data ?? []) as unknown as CloudGoal[]).map(row => ({
         id: row.id, name: row.title, category: row.category, funding_currency: row.funding_currency,
         transfer_intent: row.transfer_intent, amount: row.amount, budget: row.budget, baseline_rate: row.baseline_rate,
         target_rate: row.target_rate, deadline: row.deadline, notes: row.notes ?? '',
         archived: row.status === 'archived', rateAlert: row.rate_alert, alertMatched: row.alert_matched,
+        provider: providerAvailable ? row.provider ?? null : localProviders[row.id] ?? null,
       })));
       this.loadedAccount = userId;
       this.canEdit.set(true);
@@ -292,6 +304,14 @@ export class RatePilotService {
     return this.http.post<{ quotes: Quote[]; disclaimer: string; source: string; observation_date: string }>('/api/provider-comparison', this.transfer(currency, intent, amount, budget));
   }
 
+  providerQuote(goal: Goal) {
+    if (!goal.provider) return of(null);
+    return this.quotes(goal.funding_currency, goal.transfer_intent, goal.amount, goal.budget).pipe(
+      map(result => result.quotes.find(quote => quote.provider === goal.provider) ?? null),
+      catchError(() => of(null)),
+    );
+  }
+
   private transfer(currency: Currency, intent: Intent, amount: number, budget: number | null) {
     return {
       transfer_intent: intent,
@@ -314,7 +334,17 @@ export class RatePilotService {
         amount: goal.amount, budget: goal.budget, baseline_rate: goal.baseline_rate ?? null,
         target_rate: goal.target_rate, deadline: goal.deadline, notes: goal.notes ?? '', status: goal.archived ? 'archived' : 'active',
         rate_alert: !!goal.rateAlert, alert_matched: !!goal.alertMatched, updated_at: new Date().toISOString(),
+        ...(this.providerSync() ? { provider: goal.provider ?? null } : {}),
       };
+      if (!this.providerSync()) {
+        const key = this.localKey('providers');
+        try {
+          const selections = readSaved<Record<string, TransferProvider | null>>(key, {});
+          localStorage.setItem(key, JSON.stringify({ ...selections, [goal.id]: goal.provider ?? null }));
+        } catch {
+          this.storageError.set('The provider selection could not be saved in this browser.');
+        }
+      }
       this.pending.push({ userId, run: async () => {
         const request = exists
           ? client.from('payment_goals').update(row).eq('id', goal.id).eq('user_id', userId).select('id').single()
